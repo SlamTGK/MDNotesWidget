@@ -17,6 +17,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = android.app.Application::class)
@@ -31,6 +32,7 @@ class SettingsActivityTest {
         val catalog = SettingsCatalog(Uri.parse("content://notes/root"), listOf("Archive", "Notes", ".backup", "Notes/.hidden"),
             (0 until 10).map { i -> SettingsCatalog.Entry("note:$i", "${if (i < 5) "Archive" else "Notes"}/$i.md", emptySet()) })
         MainActivity::class.java.getDeclaredField("catalog").apply { isAccessible = true }.set(activity, catalog)
+        viewsSelectFilters(activity)
         val views = descendants(activity.findViewById(R.id.settings_sections))
         views.filterIsInstance<TextView>().first { it.text == activity.getString(R.string.settings_choose_folders) }.performClick()
         val dialog = ShadowDialog.getLatestDialog() as AlertDialog
@@ -39,10 +41,25 @@ class SettingsActivityTest {
         list.performItemClick(list.adapter.getView(0, null, list), 0, list.adapter.getItemId(0))
         assertTrue(list.isItemChecked(0))
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
-        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        val expected = activity.getString(R.string.settings_match_count, 5, 5)
+        val main = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+        main.idle()
         assertEquals("[\"Archive\"]", PreferencesManager.getOption(activity.draft, "excluded_folder_paths"))
-        assertTrue(views.filterIsInstance<TextView>().any { it.text.toString().startsWith(activity.getString(R.string.settings_match_count, 5, 5)) })
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        fun countWasUpdated() = views.filterIsInstance<TextView>().any { it.text.toString().startsWith(expected) }
+        while (!countWasUpdated() && System.nanoTime() < deadline) {
+            main.idle()
+            Thread.yield()
+        }
+        assertTrue(countWasUpdated())
         controller.pause().stop().destroy()
+    }
+
+    private fun viewsSelectFilters(activity: MainActivity) {
+        descendants(activity.findViewById(R.id.settings_sections))
+            .filterIsInstance<TextView>().first {
+                it.text.toString().startsWith(activity.getString(R.string.settings_selection))
+            }.performClick()
     }
 
     @Test fun `editing template does not save on pause and survives recreation`() {

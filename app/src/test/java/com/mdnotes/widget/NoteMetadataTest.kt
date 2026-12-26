@@ -5,6 +5,15 @@ import org.junit.Test
 import java.time.LocalDate
 
 class NoteMetadataTest {
+    @Test fun `search excerpt includes a match from the middle of the note`() {
+        val text = "Earlier text. ".repeat(40) + "Needle followed by more text. " + "Ending. ".repeat(40)
+        val excerpt = NoteSearch.snippet(text, text.indexOf("Needle"), "Needle".length)
+        assertTrue(excerpt.startsWith("…"))
+        assertTrue(excerpt.contains("Needle followed"))
+        assertTrue(excerpt.endsWith("…"))
+        assertTrue(excerpt.length < 145)
+    }
+
     @Test fun `folder selections distinguish paths while preserving legacy name rules`() {
         assertTrue(FolderRules.excludes("Work/Archive/2020", listOf("/Work/Archive")))
         assertFalse(FolderRules.excludes("Personal/Archive", listOf("/Work/Archive")))

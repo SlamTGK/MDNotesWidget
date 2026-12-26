@@ -50,4 +50,30 @@ class WidgetLayoutTest {
         assertTrue("Resizing must enlarge the content area", content.height > originalHeight)
         assertEquals(root.height, content.bottom)
     }
+
+    @Test fun `both layouts display note tags and reset hidden elements when restyled`() {
+        for (expanded in listOf(false, true)) {
+            val draft = SettingsDraft(context)
+            PreferencesManager.setTagFilter(draft, "filter-only")
+            PreferencesManager.setWidgetTheme(draft, "light")
+            PreferencesManager.setOption(draft, "widget_show_tags", "false")
+            PreferencesManager.setOption(draft, "widget_show_folder", "false")
+            PreferencesManager.setOption(draft, "widget_show_create", "false")
+            PreferencesManager.setOption(draft, "widget_title_sp", "22")
+            fun style() = NoteWidgetProvider.styledViews(draft, expanded, "Heading", "Body", "Folder", setOf("actual"), 0)
+            val root = style().apply(context, FrameLayout(context))
+            val meta = root.findViewById<TextView>(if (expanded) R.id.widget_scroll_meta else R.id.widget_meta)
+            val title = root.findViewById<TextView>(if (expanded) R.id.widget_scroll_title else R.id.widget_title)
+            val create = root.findViewById<View>(if (expanded) R.id.widget_scroll_create_btn else R.id.widget_create_btn)
+            assertEquals(View.GONE, meta.visibility)
+            assertEquals(View.GONE, create.visibility)
+            assertEquals(0xFF202124.toInt(), title.currentTextColor)
+            PreferencesManager.setOption(draft, "widget_show_tags", "true")
+            PreferencesManager.setOption(draft, "widget_show_create", "true")
+            style().reapply(context, root)
+            assertEquals(View.VISIBLE, meta.visibility)
+            assertEquals("#actual", meta.text)
+            assertEquals(View.VISIBLE, create.visibility)
+        }
+    }
 }

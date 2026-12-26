@@ -37,6 +37,7 @@
             android:label="@string/app_name"
             android:theme="@style/Theme.MDNotesWidget.NoteViewer"
             android:taskAffinity=""
+            android:windowSoftInputMode="adjustResize"
             android:excludeFromRecents="true" />
 
         <!-- History activity -->

@@ -6,13 +6,14 @@ plugins {
 android {
     namespace = "com.mdnotes.widget"
     compileSdk = 36
+    buildToolsVersion = "36.0.0"
 
     defaultConfig {
         applicationId = "com.mdnotes.widget"
         minSdk = 31
         targetSdk = 36
-        versionCode = 11
-        versionName = "3.3.0"
+        versionCode = 12
+        versionName = "3.4.0"
     }
 
     signingConfigs {

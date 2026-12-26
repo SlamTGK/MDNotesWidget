@@ -24,7 +24,7 @@ object FileOpener {
                 if (tryOpenWithObsidian(context, fileUri)) return
                 Toast.makeText(
                     context,
-                    context.getString(R.string.obsidian_not_installed),
+                        context.getString(R.string.obsidian_open_failed),
                     Toast.LENGTH_SHORT
                 ).show()
             }
@@ -33,11 +33,11 @@ object FileOpener {
         openWithSystemChooser(context, fileUri)
     }
 
-    fun openInViewer(context: Context, fileUri: Uri) {
+    fun openInViewer(context: Context, fileUri: Uri, settings: Context = context) {
         val intent = Intent(context, NoteViewerActivity::class.java).apply {
             putExtra(NoteViewerActivity.EXTRA_NOTE_URI, fileUri.toString())
-            if (context is PreferencesManager.WidgetContext) putExtra(NoteViewerActivity.EXTRA_WIDGET_ID, context.widgetId)
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            if (settings is PreferencesManager.WidgetContext) putExtra(NoteViewerActivity.EXTRA_WIDGET_ID, settings.widgetId)
+            if (context !is android.app.Activity) flags = Intent.FLAG_ACTIVITY_NEW_TASK
         }
         context.startActivity(intent)
     }
@@ -50,13 +50,12 @@ object FileOpener {
         val folder = PreferencesManager.getFolderUri(context) ?: return false
         return try {
             val root = DocumentsContract.getTreeDocumentId(folder)
-            val document = DocumentsContract.getDocumentId(fileUri)
-            if (!document.startsWith("$root/")) return false
+            val path = MarkdownFileScanner.relativePath(folder, fileUri)
+                ?: SettingsCatalog.load(context, folder).byUri[fileUri.toString()]?.path ?: return false
             val vault = PreferencesManager.getOption(context, "obsidian_vault")
                 .ifBlank { root.substringAfterLast('/').substringAfter(':') }
-            val relative = document.removePrefix("$root/").replace(Regex("(?i)\\.md$"), "")
             val uri = Uri.Builder().scheme("obsidian").authority("open")
-                .appendQueryParameter("vault", vault).appendQueryParameter("file", relative).build()
+                .appendQueryParameter("vault", vault).appendQueryParameter("file", path.replace(Regex("(?i)\\.md$"), "")).build()
             context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             true
         } catch (e: Exception) { false }

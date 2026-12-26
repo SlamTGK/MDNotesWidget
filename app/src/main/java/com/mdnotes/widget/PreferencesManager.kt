@@ -42,7 +42,6 @@ object PreferencesManager {
     // ── Folder URI ────────────────────────────────────────────────────────────
 
     fun getFolderUri(context: Context): Uri? {
-        if (context is ScanContext) return context.folder
         val str = prefs(context).getString(KEY_FOLDER_URI, null)
         return str?.let { Uri.parse(it) }
     }
@@ -174,7 +173,6 @@ object PreferencesManager {
     )
 
     fun getFolderBlacklist(context: Context): List<String> {
-        if (context is ScanContext) return context.blacklist
         val raw = prefs(context).getString("folder_blacklist", "") ?: ""
         val user = if (raw.isBlank()) emptyList()
                    else raw.split(";").map { it.trim() }.filter { it.isNotEmpty() }
@@ -241,45 +239,6 @@ object PreferencesManager {
             currentMinutes >= start && currentMinutes < end
         } else {
             currentMinutes >= start || currentMinutes < end
-        }
-    }
-
-    // ── Cached file list (JSON) ───────────────────────────────────────────────
-
-    private fun getCacheFile(context: Context): java.io.File {
-        return folderFile(context, "files.json")
-    }
-
-    fun folderFile(context: Context, name: String): java.io.File {
-        val key = java.security.MessageDigest.getInstance("SHA-256")
-            .digest(("hidden-folders-v1\n" + (getFolderUri(context)?.toString() ?: "none") + "\n" +
-                getFolderBlacklist(context).map { if (it.startsWith('/')) it else it.lowercase() }.distinct().sorted().joinToString("\n")).toByteArray())
-            .joinToString("") { "%02x".format(it) }
-        return java.io.File(context.filesDir, "indexes/$key/$name")
-    }
-
-    fun getCachedFileUris(context: Context): List<String> {
-        val file = getCacheFile(context)
-        if (!file.exists() && !java.io.File(file.path + ".bak").exists()) {
-            // Older caches may contain hidden folders or belong to different exclusion rules.
-            // Rebuild from the selected tree instead of importing an unfiltered URI list.
-            return emptyList()
-        }
-        return try {
-            val jsonArray = org.json.JSONArray(AtomicJsonStore.read(file) ?: return emptyList())
-            (0 until jsonArray.length()).map { jsonArray.getString(it) }
-        } catch (e: Exception) {
-            emptyList()
-        }
-    }
-
-    fun setCachedFileUris(context: Context, uris: List<String>) {
-        try {
-            val jsonArray = org.json.JSONArray()
-            for (uri in uris) jsonArray.put(uri)
-            AtomicJsonStore.write(getCacheFile(context), jsonArray.toString())
-        } catch (e: Exception) {
-            android.util.Log.e("PreferencesManager", "Failed to save cache", e)
         }
     }
 
@@ -416,10 +375,7 @@ object PreferencesManager {
 
     class WidgetContext(base: Context, val widgetId: Int) : android.content.ContextWrapper(base)
 
-    class ScanContext(base: Context, val folder: Uri, val blacklist: List<String>) : android.content.ContextWrapper(base)
-
     private fun prefs(context: Context): android.content.SharedPreferences {
-        if (context is ScanContext) return prefs(context.baseContext)
         if (context is SettingsDraft) return context.preferences
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     }
@@ -428,11 +384,13 @@ object PreferencesManager {
         "widget_theme", "custom_widget_bg_color", "custom_widget_text_color", "custom_widget_title_color",
         "widget_font_size", "tag_filter", "tag_logic", "folder_blacklist", "excluded_folder_paths",
         "quiet_hours_enabled", "quiet_hours_start", "quiet_hours_end", "excluded_tags", "favorites_only",
-        "obsidian_vault", "notes_subfolder", "note_template", "date_source")
+        "obsidian_vault", "notes_subfolder", "note_template", "date_source",
+        "widget_opacity", "widget_body_sp", "widget_title_sp", "widget_meta_sp", "widget_radius", "widget_padding_dp", "widget_line_spacing",
+        "widget_show_folder", "widget_show_tags", "widget_show_date", "widget_show_divider", "widget_show_pin", "widget_show_create")
 
     internal fun settings(context: Context): Map<String, *> = prefs(context).all.filterKeys { it in settingKeys }
 
-    internal fun writeSettings(context: Context, values: Map<String, *>) {
+    internal fun writeSettings(context: Context, values: Map<String, *>, durable: Boolean = false) {
         val edit = prefs(context).edit()
         settingKeys.forEach(edit::remove)
         values.filterKeys { it in settingKeys }.forEach { (key, value) ->
@@ -443,7 +401,9 @@ object PreferencesManager {
                 is Boolean -> edit.putBoolean(key, value)
             }
         }
-        edit.apply()
+        if (durable) {
+            if (!edit.commit()) throw java.io.IOException("Cannot persist settings")
+        } else edit.apply()
     }
 
     /** Preserve the existing widget configuration once, then use one shared configuration. */
@@ -478,9 +438,10 @@ object PreferencesManager {
     fun setOption(context: Context, key: String, value: String) { prefs(context).edit().putString(key, value).apply() }
 
     fun removeNoteReferences(context: Context, uri: String) = AtomicJsonStore.transaction {
-        removeFromHistory(context, uri)
-        removeFromFavorites(context, uri)
-        writeJsonList(context, "recently_shown.json", getRecentlyShown(context).filterNot { it == uri })
+        for (update in listOf<() -> Unit>(
+            { removeFromHistory(context, uri) }, { removeFromFavorites(context, uri) },
+            { writeJsonList(context, "recently_shown.json", getRecentlyShown(context).filterNot { it == uri }) }
+        )) runCatching(update).onFailure { android.util.Log.w("PreferencesManager", "Cannot remove note reference", it) }
         val manager = android.appwidget.AppWidgetManager.getInstance(context)
         for (provider in listOf(NoteWidgetProvider::class.java, NoteListWidgetProvider::class.java)) {
             for (id in manager.getAppWidgetIds(android.content.ComponentName(context, provider))) {
@@ -490,12 +451,6 @@ object PreferencesManager {
                     clearWidgetPinned(configured, id)
                 }
             }
-        }
-        // Different widgets can use overlapping trees. Invalidate each cached index.
-        java.io.File(context.filesDir, "indexes").walkTopDown().filter { it.name == "files.json" }.forEach { file ->
-            val values = runCatching { org.json.JSONArray(AtomicJsonStore.read(file)) }.getOrNull() ?: return@forEach
-            val remaining = (0 until values.length()).map { values.getString(it) }.filterNot { it == uri }
-            AtomicJsonStore.write(file, org.json.JSONArray(remaining).toString())
         }
     }
 }

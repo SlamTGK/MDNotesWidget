@@ -14,9 +14,9 @@ import androidx.recyclerview.widget.RecyclerView
  * Used by HistoryActivity, FavoritesActivity, and search results in NoteViewerActivity.
  * Eliminates code duplication across three nearly identical adapters.
  */
-class NoteListAdapter(
-    private val items: List<MarkdownFileScanner.NoteContent>,
-    private val onItemClick: (MarkdownFileScanner.NoteContent) -> Unit,
+internal class NoteListAdapter(
+    private val items: List<NoteRow>,
+    private val onItemClick: (NoteRow) -> Unit,
     private val searchQuery: String = "",
     private val showFolder: Boolean = true,
     private val highlightColor: Int = 0x55FFEB3B
@@ -46,7 +46,7 @@ class NoteListAdapter(
         }
 
         // Preview with optional search highlight
-        val preview = note.content.take(120)
+        val preview = note.preview
         if (searchQuery.isNotEmpty()) {
             holder.tvPreview.text = highlightText(preview, searchQuery)
         } else {
@@ -54,8 +54,8 @@ class NoteListAdapter(
         }
 
         // Folder info
-        if (showFolder && note.folderName.isNotEmpty()) {
-            holder.tvFolder.text = context.getString(R.string.folder_label, note.folderName)
+        if (showFolder && note.folder.isNotEmpty()) {
+            holder.tvFolder.text = context.getString(R.string.folder_label, note.folder)
             holder.tvFolder.visibility = View.VISIBLE
         } else {
             holder.tvFolder.visibility = View.GONE

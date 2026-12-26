@@ -76,7 +76,7 @@ class StorageTest {
         assertEquals("# {{title}}", PreferencesManager.getOption(widget, "note_template"))
     }
 
-    @Test fun `blacklists isolate caches for the same folder`() {
+    @Test fun `blacklists select independently from the same snapshot`() {
         val one = SettingsDraft(context)
         val two = SettingsDraft(context)
         val folder = Uri.parse("content://notes/tree/root")
@@ -84,9 +84,12 @@ class StorageTest {
         PreferencesManager.setFolderUri(two, folder)
         PreferencesManager.setFolderBlacklist(one, listOf("Private"))
         PreferencesManager.setFolderBlacklist(two, emptyList())
-        PreferencesManager.setCachedFileUris(one, listOf("public"))
-        PreferencesManager.setCachedFileUris(two, listOf("public", "private"))
-        assertEquals(listOf("public"), PreferencesManager.getCachedFileUris(one))
-        assertEquals(listOf("public", "private"), PreferencesManager.getCachedFileUris(two))
+        val catalog = SettingsCatalog(folder, listOf("Private"), listOf(
+            SettingsCatalog.Entry("public", "public.md", emptySet()),
+            SettingsCatalog.Entry("private", "Private/private.md", emptySet())
+        ))
+        assertEquals(listOf("public"), catalog.matching(one).map { it.uri })
+        assertEquals(listOf("public", "private"), catalog.matching(two).map { it.uri })
+        assertEquals(listOf("public"), catalog.matching(one).map { it.uri })
     }
 }

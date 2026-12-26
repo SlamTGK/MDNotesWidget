@@ -20,14 +20,26 @@
             android:layout_height="?attr/actionBarSize"
             android:background="?colorSurface"
             app:title=""
-            app:navigationIcon="@drawable/ic_chevron_right"
+            app:navigationIcon="@drawable/ic_arrow_back"
+            app:navigationContentDescription="@string/navigate_back"
             app:menu="@menu/menu_note_viewer" />
+
+        <TextView
+            android:id="@+id/editor_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:accessibilityLiveRegion="polite"
+            android:paddingHorizontal="16dp"
+            android:paddingBottom="8dp"
+            android:textColor="?colorOnSurfaceVariant"
+            android:visibility="gone" />
 
         <!-- Search panel (hidden by default) -->
         <LinearLayout
             android:id="@+id/search_panel"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
             android:orientation="vertical"
             android:visibility="gone">
 
@@ -59,16 +71,17 @@
                 android:id="@+id/search_empty"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/no_results"
                 android:textAlignment="center"
                 android:padding="32dp"
                 android:textColor="?android:colorControlNormal"
-                android:visibility="gone" />
+                android:visibility="visible"
+                android:text="@string/search_type_more" />
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/search_recycler"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent" />
+                android:layout_height="0dp"
+                android:layout_weight="1" />
 
         </LinearLayout>
 
@@ -79,6 +92,39 @@
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1" />
+
+        <LinearLayout
+            android:id="@+id/viewer_placeholder"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:gravity="center"
+            android:visibility="gone">
+        <ProgressBar
+            android:id="@+id/viewer_progress"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_margin="24dp"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/viewer_empty"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:padding="24dp"
+            android:accessibilityLiveRegion="polite"
+            android:visibility="gone" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/viewer_empty_action"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:visibility="gone" />
+        </LinearLayout>
 
         <!-- Bottom bar with actions -->
         <com.google.android.material.bottomnavigation.BottomNavigationView
@@ -101,9 +147,9 @@
         android:layout_marginBottom="72dp"
         android:src="@drawable/ic_edit"
         android:contentDescription="@string/edit_note"
-        app:fabSize="mini"
-        app:fabCustomSize="36dp"
-        app:maxImageSize="18dp"
+        app:fabSize="normal"
+        app:fabCustomSize="48dp"
+        app:maxImageSize="24dp"
         app:backgroundTint="?colorPrimary"
         app:tint="?colorOnPrimary"
         app:elevation="4dp" />

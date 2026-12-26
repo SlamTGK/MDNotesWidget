@@ -15,7 +15,7 @@ class SettingsDraft(base: Context, saved: String? = null) : ContextWrapper(base)
     val dirty: Boolean get() = values != baseline
     fun serialize(): String = JSONObject(values).toString()
     fun applySettings() {
-        PreferencesManager.writeSettings(baseContext, values)
+        PreferencesManager.writeSettings(baseContext, values, durable = true)
         baseline = values.toMap()
     }
 
