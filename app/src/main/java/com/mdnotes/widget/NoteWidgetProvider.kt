@@ -7,7 +7,13 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.util.SizeF
+import android.view.View
+import android.widget.FrameLayout
 import android.widget.RemoteViews
+import android.widget.TextView
+import androidx.core.os.BundleCompat
+import kotlin.math.roundToInt
 
 open class NoteWidgetProvider : AppWidgetProvider() {
     companion object {
@@ -93,19 +99,35 @@ open class NoteWidgetProvider : AppWidgetProvider() {
             val uri = content.uri.toString()
             val keepPin = pinned && previous == uri
             val expanded = manager.getAppWidgetInfo(id)?.provider?.className == NoteListWidgetProvider::class.java.name
-            val width = manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
-            val views = styledViews(context, expanded, content.title, content.content.take(if (expanded) 4000 else 2000),
-                content.folderName, NoteMetadata.tags(content.rawContent), content.lastModified, width, pinned = keepPin)
+            val sizes = widgetSizes(manager.getAppWidgetOptions(id), expanded)
+            val tags = NoteMetadata.tags(content.rawContent)
+            val preview = content.content.take(if (expanded) 4000 else 2000)
+            val layouts = sizes.associateWith { size ->
+                noteViews(context, id, expanded, content, preview, tags, keepPin, size)
+            }
+            if (!canPublish()) return
+            manager.updateAppWidget(id, if (layouts.size == 1) layouts.values.single() else RemoteViews(layouts))
+            PreferencesManager.setCurrentNoteUri(context, id, uri)
+            if (pinned != keepPin) PreferencesManager.setNotePinned(context, id, keepPin)
+            if (uri != previous) runCatching { PreferencesManager.addToRecentlyShown(context, uri) }
+        }
+
+        private fun noteViews(context: Context, id: Int, expanded: Boolean, note: MarkdownFileScanner.NoteContent,
+            preview: String, tags: Set<String>, pinned: Boolean, size: SizeF): RemoteViews {
+            val views = styledViews(context, expanded, note.title, preview, note.folderName, tags, note.lastModified,
+                width = size.width.toInt(), pinned = pinned)
             val title = if (expanded) R.id.widget_scroll_title else R.id.widget_title
             val text = if (expanded) R.id.widget_scroll_content else R.id.widget_content
+            fitPreview(context, views, text, size)
             val refresh = if (expanded) R.id.widget_scroll_random_btn else R.id.widget_refresh_btn
             val pin = if (expanded) R.id.widget_scroll_pin_btn else R.id.widget_pin_btn
             val create = if (expanded) R.id.widget_scroll_create_btn else R.id.widget_create_btn
             views.setOnClickPendingIntent(refresh, broadcast(context, id, ACTION_REFRESH))
             views.setOnClickPendingIntent(pin, broadcast(context, id, ACTION_PIN_NOTE))
-            views.setContentDescription(title, "${content.title} · ${context.getString(R.string.settings)}")
+            views.setContentDescription(title, "${note.title} · ${context.getString(R.string.settings)}")
             val open = PendingIntent.getActivity(context, id,
-                activityIntent(context, id, "open", OpenNoteActivity::class.java).putExtra(NoteViewerActivity.EXTRA_NOTE_URI, uri),
+                activityIntent(context, id, "open", OpenNoteActivity::class.java)
+                    .putExtra(NoteViewerActivity.EXTRA_NOTE_URI, note.uri.toString()),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             views.setOnClickPendingIntent(text, open)
             views.setOnClickPendingIntent(title, settings(context, id))
@@ -113,11 +135,39 @@ open class NoteWidgetProvider : AppWidgetProvider() {
             views.setOnClickPendingIntent(create, PendingIntent.getActivity(context, id,
                 activityIntent(context, id, "create", NoteViewerActivity::class.java).putExtra("action_create", true),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
-            if (!canPublish()) return
-            manager.updateAppWidget(id, views)
-            PreferencesManager.setCurrentNoteUri(context, id, uri)
-            if (pinned != keepPin) PreferencesManager.setNotePinned(context, id, keepPin)
-            if (uri != previous) runCatching { PreferencesManager.addToRecentlyShown(context, uri) }
+            return views
+        }
+
+        internal fun widgetSizes(options: Bundle, expanded: Boolean): List<SizeF> {
+            val sizes = BundleCompat.getParcelableArrayList(options, AppWidgetManager.OPTION_APPWIDGET_SIZES, SizeF::class.java)
+                .orEmpty().filter { it.width.isFinite() && it.height.isFinite() && it.width > 0 && it.height > 0 }
+                .distinct().take(16)
+            if (sizes.isNotEmpty()) return sizes
+            // Use the smaller bounds on launchers that only report the legacy size range.
+            val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 }
+                ?: if (expanded) 180 else 130
+            val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT).takeIf { it > 0 }
+                ?: if (expanded) 130 else 90
+            return listOf(SizeF(width.toFloat(), height.toFloat()))
+        }
+
+        internal fun fitPreview(context: Context, views: RemoteViews, text: Int, size: SizeF) {
+            val density = context.resources.displayMetrics.density
+            val app = context.applicationContext
+            val measured = views.apply(app, FrameLayout(app))
+            measured.measure(
+                View.MeasureSpec.makeMeasureSpec((size.width * density).roundToInt(), View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec((size.height * density).roundToInt(), View.MeasureSpec.EXACTLY)
+            )
+            val body = measured.findViewById<TextView>(text)
+            val layout = body.layout
+            val available = body.measuredHeight - body.totalPaddingTop - body.totalPaddingBottom - 1
+            var fullLines = 0
+            if (layout != null) {
+                while (fullLines < layout.lineCount && layout.getLineBottom(fullLines) <= available) fullLines++
+            }
+            if (fullLines == 0) views.setTextViewText(text, "")
+            views.setInt(text, "setMaxLines", fullLines.coerceAtLeast(1))
         }
 
         internal fun styledViews(context: Context, expanded: Boolean, heading: String, body: String,

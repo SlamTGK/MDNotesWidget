@@ -2,6 +2,7 @@ package com.mdnotes.widget
 
 import android.content.Context
 import android.graphics.Color
+import android.util.SizeF
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -104,6 +105,29 @@ class WidgetLayoutTest {
                 assertEquals(foreground, pin.imageTintList?.defaultColor)
                 assertEquals(context.getString(R.string.pin_note), pin.contentDescription)
             }
+        }
+    }
+
+    @Test fun `both layouts end overflowing previews on a complete line with an ellipsis`() {
+        for (expanded in listOf(false, true)) {
+            val draft = SettingsDraft(context)
+            PreferencesManager.setOption(draft, "widget_body_sp", "18")
+            PreferencesManager.setOption(draft, "widget_line_spacing", "2")
+            PreferencesManager.setOption(draft, "widget_show_divider", "false")
+            val text = if (expanded) R.id.widget_scroll_content else R.id.widget_content
+            val size = SizeF(300f, 181f)
+            val views = NoteWidgetProvider.styledViews(draft, expanded, "A long title that can wrap",
+                "Первая строка с длинным текстом. Вторая часть заметки. ".repeat(28), "Folder", setOf("tag"), 0)
+            NoteWidgetProvider.fitPreview(draft, views, text, size)
+            val root = views.apply(context, FrameLayout(context))
+            measure(root, size.height.toInt())
+            val preview = root.findViewById<TextView>(text)
+            val layout = preview.layout
+            val last = layout.lineCount - 1
+            assertEquals(View.VISIBLE, preview.visibility)
+            assertTrue(layout.lineCount >= 2)
+            assertTrue(layout.getEllipsisCount(last) > 0)
+            assertTrue(layout.getLineBottom(last) <= preview.height - preview.totalPaddingTop - preview.totalPaddingBottom)
         }
     }
 }
