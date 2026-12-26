@@ -95,15 +95,14 @@ open class NoteWidgetProvider : AppWidgetProvider() {
             val expanded = manager.getAppWidgetInfo(id)?.provider?.className == NoteListWidgetProvider::class.java.name
             val width = manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
             val views = styledViews(context, expanded, content.title, content.content.take(if (expanded) 4000 else 2000),
-                content.folderName, NoteMetadata.tags(content.rawContent), content.lastModified, width)
+                content.folderName, NoteMetadata.tags(content.rawContent), content.lastModified, width, pinned = keepPin)
             val title = if (expanded) R.id.widget_scroll_title else R.id.widget_title
             val text = if (expanded) R.id.widget_scroll_content else R.id.widget_content
             val refresh = if (expanded) R.id.widget_scroll_random_btn else R.id.widget_refresh_btn
             val pin = if (expanded) R.id.widget_scroll_pin_btn else R.id.widget_pin_btn
             val create = if (expanded) R.id.widget_scroll_create_btn else R.id.widget_create_btn
             views.setOnClickPendingIntent(refresh, broadcast(context, id, ACTION_REFRESH))
-            views.setImageViewResource(pin, if (keepPin) R.drawable.ic_pin_filled else R.drawable.ic_pin_outline)
-            views.setContentDescription(pin, context.getString(if (keepPin) R.string.unpin_note else R.string.pin_note))
+            views.setOnClickPendingIntent(pin, broadcast(context, id, ACTION_PIN_NOTE))
             views.setContentDescription(title, "${content.title} · ${context.getString(R.string.settings)}")
             val open = PendingIntent.getActivity(context, id,
                 activityIntent(context, id, "open", OpenNoteActivity::class.java).putExtra(NoteViewerActivity.EXTRA_NOTE_URI, uri),
@@ -122,7 +121,7 @@ open class NoteWidgetProvider : AppWidgetProvider() {
         }
 
         internal fun styledViews(context: Context, expanded: Boolean, heading: String, body: String,
-            folder: String, tags: Set<String>, modified: Long, width: Int = 250): RemoteViews {
+            folder: String, tags: Set<String>, modified: Long, width: Int = 250, pinned: Boolean = false): RemoteViews {
             val views = RemoteViews(context.packageName, if (expanded) R.layout.widget_list else R.layout.widget_note)
             val root = if (expanded) R.id.widget_scroll_root else R.id.widget_root
             val title = if (expanded) R.id.widget_scroll_title else R.id.widget_title
@@ -173,8 +172,9 @@ open class NoteWidgetProvider : AppWidgetProvider() {
                 width in 156..229 -> 34f
                 else -> 44f
             }
+            WidgetThemeHelper.stylePin(context, views, pin, pinned)
             for (action in actions) {
-                WidgetThemeHelper.tintAction(context, views, action)
+                if (action != pin) WidgetThemeHelper.tintAction(context, views, action)
                 views.setViewLayoutWidth(action, actionSize, android.util.TypedValue.COMPLEX_UNIT_DIP)
                 views.setViewLayoutHeight(action, actionSize, android.util.TypedValue.COMPLEX_UNIT_DIP)
                 val inset = ((actionSize - 20f) / 2f * context.resources.displayMetrics.density).toInt()

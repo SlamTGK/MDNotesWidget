@@ -1,8 +1,10 @@
 package com.mdnotes.widget
 
 import android.content.Context
+import android.graphics.Color
 import android.view.View
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.RemoteViews
 import android.widget.TextView
 import org.junit.Assert.*
@@ -74,6 +76,34 @@ class WidgetLayoutTest {
             assertEquals(View.VISIBLE, meta.visibility)
             assertEquals("#actual", meta.text)
             assertEquals(View.VISIBLE, create.visibility)
+        }
+    }
+
+    @Test fun `both widget layouts visibly mark a pin and clear the highlight when unpinned`() {
+        val draft = SettingsDraft(context)
+        for (theme in listOf("dark", "light")) {
+            PreferencesManager.setWidgetTheme(draft, theme)
+            val foreground = if (theme == "dark") Color.WHITE else Color.BLACK
+            val inverse = if (theme == "dark") Color.BLACK else Color.WHITE
+            for (expanded in listOf(false, true)) {
+                fun style(pinned: Boolean) = NoteWidgetProvider.styledViews(
+                    draft, expanded, "Heading", "Body", "", emptySet(), 0, pinned = pinned)
+                val root = style(false).apply(context, FrameLayout(context))
+                val pin = root.findViewById<ImageView>(if (expanded) R.id.widget_scroll_pin_btn else R.id.widget_pin_btn)
+                assertNull(pin.backgroundTintList)
+                assertEquals(foreground, pin.imageTintList?.defaultColor)
+                assertEquals(context.getString(R.string.pin_note), pin.contentDescription)
+
+                style(true).reapply(context, root)
+                assertEquals(foreground, pin.backgroundTintList?.defaultColor)
+                assertEquals(inverse, pin.imageTintList?.defaultColor)
+                assertEquals(context.getString(R.string.unpin_note), pin.contentDescription)
+
+                style(false).reapply(context, root)
+                assertNull(pin.backgroundTintList)
+                assertEquals(foreground, pin.imageTintList?.defaultColor)
+                assertEquals(context.getString(R.string.pin_note), pin.contentDescription)
+            }
         }
     }
 }

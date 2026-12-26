@@ -71,6 +71,16 @@ object WidgetThemeHelper {
     fun tintAction(context: Context, views: RemoteViews, id: Int) =
         views.setColorStateList(id, "setImageTintList", ColorStateList.valueOf(actionColor(context)))
 
+    fun stylePin(context: Context, views: RemoteViews, id: Int, pinned: Boolean) {
+        val foreground = actionColor(context)
+        val iconColor = if (!pinned) foreground else if (foreground == Color.BLACK) Color.WHITE else Color.BLACK
+        views.setInt(id, "setBackgroundResource", if (pinned) R.drawable.widget_pin_active else R.drawable.widget_pin_idle)
+        views.setColorStateList(id, "setBackgroundTintList", if (pinned) ColorStateList.valueOf(foreground) else null)
+        views.setImageViewResource(id, if (pinned) R.drawable.ic_pin_filled else R.drawable.ic_pin_outline)
+        views.setColorStateList(id, "setImageTintList", ColorStateList.valueOf(iconColor))
+        views.setContentDescription(id, context.getString(if (pinned) R.string.unpin_note else R.string.pin_note))
+    }
+
     fun actionColor(context: Context): Int = if (Color.luminance(palette(context).background) > 0.45f) Color.BLACK else Color.WHITE
 
     fun defaultOpacity(context: Context) = (Color.alpha(palette(context).background) * 100 + 127) / 255
