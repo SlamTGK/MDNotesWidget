@@ -4,7 +4,7 @@
 <p align="center">Use a local folder or an Obsidian vault · no account or internet required</p>
 
 <p align="center">
-  <a href="https://github.com/SlamTGK/MDNotesWidget/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/SlamTGK/MDNotesWidget?label=Download%20APK&amp;color=5264bb"></a>
+  <a href="https://github.com/SlamTGK/MDNotesWidget/releases/latest"><img alt="Download APK" src="docs/badges/download-apk.svg"></a>
   <img alt="Android 12 or newer" src="https://img.shields.io/badge/Android-12%2B-34a853">
   <a href="https://github.com/SlamTGK/MDNotesWidget/actions/workflows/build.yml"><img alt="Android checks" src="https://github.com/SlamTGK/MDNotesWidget/actions/workflows/build.yml/badge.svg?branch=main"></a>
 </p>

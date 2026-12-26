@@ -4,7 +4,7 @@
 <p align="center">Локальная папка или хранилище Obsidian · без аккаунта и обязательного интернета</p>
 
 <p align="center">
-  <a href="https://github.com/SlamTGK/MDNotesWidget/releases/latest"><img alt="Последний релиз" src="https://img.shields.io/github/v/release/SlamTGK/MDNotesWidget?label=Скачать%20APK&amp;color=5264bb"></a>
+  <a href="https://github.com/SlamTGK/MDNotesWidget/releases/latest"><img alt="Скачать APK" src="docs/badges/download-apk.svg"></a>
   <img alt="Android 12 и новее" src="https://img.shields.io/badge/Android-12%2B-34a853">
   <a href="https://github.com/SlamTGK/MDNotesWidget/actions/workflows/build.yml"><img alt="Проверки Android" src="https://github.com/SlamTGK/MDNotesWidget/actions/workflows/build.yml/badge.svg?branch=main"></a>
 </p>
