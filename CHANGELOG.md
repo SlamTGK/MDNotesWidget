@@ -1,3 +1,19 @@
+# MD Notes Widget 3.4.1
+
+- **Текст больше не обрезается снизу.** Оба виджета показывают только целые строки. Если заметка не помещается, последняя строка заканчивается многоточием. При изменении размера виджет пересчитывает доступное место.
+- **Новый значок закрепления.** Обновили контурную и залитую булавки. Контрастная подсветка по-прежнему показывает, что заметка закреплена.
+
+**Android 12+.** Скачайте `MDNotesWidget-3.4.1-debug.apk` в разделе **Assets**. APK подписан тем же ключом, что 3.4.0, и устанавливается поверх неё.
+
+[Все изменения с версии 3.4.0](https://github.com/SlamTGK/MDNotesWidget/compare/v3.4.0...v3.4.1)
+
+## English
+
+- **No more clipped lines.** Both widgets display only lines that fit, ending the preview with an ellipsis when needed. The preview adjusts when you resize the widget.
+- **Updated pin icon.** The outline and filled pins have a new design. The contrasting highlight still shows when a note is pinned.
+
+**Android 12+.** Download `MDNotesWidget-3.4.1-debug.apk` under **Assets**. It uses the same signing certificate as 3.4.0 and can be installed as an in-place update.
+
 # MD Notes Widget 3.4.0
 
 Быстрее открываются заметки и подборки, настройки легче найти, а виджеты можно точнее настроить под рабочий стол.
@@ -17,7 +33,7 @@
 
 [Все изменения с версии 3.3.0](https://github.com/SlamTGK/MDNotesWidget/compare/v3.3.0...v3.4.0)
 
-## English
+## English — 3.4.0
 
 **Faster browsing, clearer settings, and more control over both home-screen widgets.**
 
